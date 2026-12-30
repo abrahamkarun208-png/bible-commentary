@@ -1,4 +1,4 @@
-/* Offline tests for Bible Commentary v1.1.0.
+/* Offline tests for Bible Commentary v1.2.0.
    Proves verse/commentary lookup works from the BUNDLED assets only:
    this file reads assets/data/<source>/<BOOK>/<chapter>.json.z from
    disk and gunzips it exactly like MainActivity serves it. It makes
@@ -28,7 +28,7 @@ function lookup(refText) {
   if (ref.error) return {ref};
   return {
     ref,
-    mal: loadChapter('mal_irv', ref.book.id, ref.chapter),
+    mal: loadChapter('mal_bsi1910', ref.book.id, ref.chapter),
     eng: loadChapter('BSB', ref.book.id, ref.chapter),
     comms: app.COMMENTARIES.map(c => ({
       meta: c,
@@ -60,10 +60,10 @@ check('John 99 invalid chapter', !!r.error, JSON.stringify(r));
 
 /* --- bundled data manifest: all 22 sources present --- */
 const manifest = JSON.parse(fs.readFileSync(path.join(DATA, 'manifest.json'), 'utf8'));
-check('manifest has mal_irv + BSB', !!(manifest.sources.mal_irv && manifest.sources.BSB));
+check('manifest has mal_bsi1910 + BSB, no IRV', !!(manifest.sources.mal_bsi1910 && manifest.sources.BSB && !manifest.sources.mal_irv));
 check('manifest Malayalam complete (66 books, 1189 chapters)',
-  manifest.sources.mal_irv.books === 66 && manifest.sources.mal_irv.chapters === 1189,
-  JSON.stringify(manifest.sources.mal_irv));
+  manifest.sources.mal_bsi1910.books === 66 && manifest.sources.mal_bsi1910.chapters === 1189 && manifest.sources.mal_bsi1910.entries === 31098,
+  JSON.stringify(manifest.sources.mal_bsi1910));
 check('manifest BSB complete (66 books, 1189 chapters)',
   manifest.sources.BSB.books === 66 && manifest.sources.BSB.chapters === 1189);
 for (const c of app.COMMENTARIES) {
@@ -77,7 +77,8 @@ for (const c of app.COMMENTARIES) {
 for (const refText of ['John 3:16', 'യോഹന്നാൻ 3:16']) {
   const {ref, mal, eng, comms} = lookup(refText);
   const mv = app.chapterVerses(mal).find(v => v.number === 16);
-  check(refText + ' Malayalam IRV verse offline', !!mv && mv.text.length > 20, mv && mv.text);
+  check(refText + ' Malayalam Sathyavedapusthakam 1910 verse offline',
+      !!mv && mv.text.includes('ഏകജാതനായ പുത്രനിൽ വിശ്വസിക്കുന്ന ഏവനും') && mv.text.includes('ലോകത്തെ സ്നേഹിച്ചു'), mv && mv.text);
   const ev = app.chapterVerses(eng).find(v => v.number === 16);
   check(refText + ' English BSB verse offline', !!ev && ev.text.includes('God so loved'), ev && ev.text);
   const tyndale = comms.find(c => c.meta.id === 'tyndale');
@@ -118,7 +119,8 @@ for (const refText of ['John 3:16', 'യോഹന്നാൻ 3:16']) {
 {
   const {mal, comms} = lookup('Psalm 23:1');
   const pv = app.chapterVerses(mal).find(v => v.number === 1);
-  check('Malayalam Psalm 23:1 offline', !!pv && pv.text.length > 5, pv && pv.text);
+  check('Malayalam Psalm 23:1 Sathyavedapusthakam offline',
+    !!pv && pv.text.includes('യഹോവ എന്റെ ഇടയനാകുന്നു; എനിക്കു മുട്ടുണ്ടാകയില്ല'), pv && pv.text);
   const jfb = comms.find(c => c.meta.id === 'jamieson-fausset-brown');
   check('JFB Psalm 23 introduction covers v1 offline',
     !!(jfb.json.chapter.introduction && jfb.json.chapter.introduction.includes('23:1-6')),

@@ -4,7 +4,8 @@
    served gunzipped by MainActivity). Source data: Free Use Bible API
    (https://bible.helloao.org/api) complete.simple.json exports, see
    tools/build_offline_data.py.
-   Verse text: Malayalam IRV (CC BY-SA, attribution shown) + BSB (public domain).
+   Verse text: Malayalam Sathyavedapusthakam (Bible Society of India,
+   1910; eBible mal2015, CC BY-SA 4.0, attribution shown) + BSB.
    Commentaries: Tyndale Open Study Notes (CC BY-SA 4.0, attribution shown)
    and public-domain classics. Copyrighted modern commentaries are NOT
    copied; they are linked online only (that section needs internet). */
@@ -373,7 +374,7 @@ function init() {
     results.innerHTML = '';
     var book = ref.book.id, ch = ref.chapter;
 
-    var malP = fetchChapter('mal_irv', book, ch);
+    var malP = fetchChapter('mal_bsi1910', book, ch);
     var engP = fetchChapter('BSB', book, ch);
     var commPs = COMMENTARIES.map(function (c) {
       return fetchChapter(c.id, book, ch)
@@ -389,8 +390,10 @@ function init() {
       }
       /* Validate the verse really exists in this chapter. */
       var maxVerse = 0;
-      chapterVerses(eng || mal).forEach(function (v) {
-        if (v.number > maxVerse) maxVerse = v.number;
+      [eng, mal].forEach(function (json) {
+        chapterVerses(json).forEach(function (v) {
+          if (v.number > maxVerse) maxVerse = v.number;
+        });
       });
       if (ref.verseStart !== null && ref.verseEnd > maxVerse) {
         status.innerHTML = '<span class="error">' + esc(ref.book.en + ' ' + ch) +
@@ -415,7 +418,9 @@ function init() {
     var html = '<section class="card verse-card"><h2>' + esc(label) +
       ' <span class="ml">' + esc(mlLabel) + '</span></h2>';
     html += verseBlock(mal, ref,
-      'Malayalam: Indian Revised Version (IRV), CC BY-SA - bundled offline, source: Free Use Bible API');
+      'മലയാളം — സത്യവേദപുസ്തകം (Bible Society of India, 1910), '
+      + 'contemporary orthography, (c) 2015 The Free Bible Foundation, '
+      + 'CC BY-SA 4.0, bundled offline via eBible.org (mal2015)');
     if (!mal) html += '<p class="note">Malayalam text could not be loaded.</p>';
     html += verseBlock(eng, ref,
       'English: Berean Standard Bible (BSB), public domain');

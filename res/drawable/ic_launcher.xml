@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Open book with a cross. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#5B3A1E"
+        android:pathData="M0,0h108v108h-108z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,30 C46,23 34,21 24,24 L24,80 C34,77 46,79 54,86 C62,79 74,77 84,80 L84,24 C74,21 62,23 54,30 Z" />
+    <path
+        android:fillColor="#5B3A1E"
+        android:pathData="M51,38 h6 v7 h7 v6 h-7 v15 h-6 v-15 h-7 v-6 h7 Z" />
+    <path
+        android:strokeColor="#D9B878"
+        android:strokeWidth="2"
+        android:pathData="M54,30 L54,86" />
+</vector>

@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bible Commentary</title>
+<style>
+@font-face{font-family:'Noto Sans Malayalam';src:url('fonts/noto-sans-malayalam-malayalam.woff2') format('woff2');unicode-range:U+0D00-0D7F}
+@font-face{font-family:'Noto Sans Malayalam';src:url('fonts/noto-sans-malayalam-latin.woff2') format('woff2')}
+:root{--read-size:19px}
+*{box-sizing:border-box}
+body{margin:0;font-family:'Noto Sans Malayalam',system-ui,sans-serif;font-size:var(--read-size);line-height:1.65}
+body.theme-light{background:#faf7f0;color:#222}
+body.theme-sepia{background:#f3e9d2;color:#3b2f1d}
+body.theme-night{background:#16181d;color:#e8e6df}
+header{background:#5b3a1e;color:#fff;padding:14px 16px}
+body.theme-night header{background:#262a33}
+header h1{margin:0;font-size:26px}
+header p{margin:2px 0 0;font-size:15px;opacity:.9}
+main{max-width:900px;margin:0 auto;padding:14px}
+.searchrow{display:flex;gap:10px;flex-wrap:wrap}
+#refInput{flex:1 1 260px;font-size:22px;padding:16px;border:2px solid #8a6d3b;border-radius:12px;min-height:60px}
+body.theme-night #refInput{background:#22252d;color:#fff}
+.bigbtn{font-size:19px;padding:14px 20px;min-height:56px;border:0;border-radius:12px;background:#5b3a1e;color:#fff;cursor:pointer}
+body.theme-night .bigbtn{background:#8a6d3b}
+.bigbtn.ghost{background:transparent;color:inherit;border:2px solid #8a6d3b}
+.chips{margin:12px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{font-size:17px;padding:10px 16px;min-height:48px;border-radius:24px;border:2px solid #8a6d3b;background:transparent;color:inherit;cursor:pointer}
+.controls{margin-left:auto;display:flex;gap:8px}
+.controls button{font-size:17px;min-width:52px;min-height:48px;border-radius:12px;border:2px solid #8a6d3b;background:transparent;color:inherit;cursor:pointer}
+#status{margin:10px 2px;font-size:17px}
+.error{color:#b00020;font-weight:600}
+body.theme-night .error{color:#ff9a9a}
+.card{background:rgba(127,127,127,.08);border:1px solid rgba(138,109,59,.45);border-radius:14px;padding:16px 18px;margin:14px 0}
+.card h2{margin:0 0 10px;font-size:24px}
+.card h2 .ml{font-weight:400;font-size:20px;opacity:.85}
+.section-title{font-size:24px;margin:22px 2px 4px}
+.verse-text p{margin:6px 0}
+.verse-text sup{font-weight:700;color:#8a6d3b}
+.attrib{font-size:14px;opacity:.75;margin:8px 0}
+.note{font-size:16px;opacity:.85}
+.btnrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+details.comm summary{font-size:21px;font-weight:700;cursor:pointer;padding:8px 0;min-height:48px}
+.entry{margin:12px 0}
+.entry-head{font-weight:700;color:#8a6d3b;font-size:16px}
+body.theme-night .entry-head{color:#d9b878}
+.entry p,.intro p{margin:6px 0}
+.intro{border-left:4px solid #8a6d3b;padding-left:12px;opacity:.95}
+.linkbtn{display:block;font-size:19px;padding:16px;margin:10px 0;border:2px solid #8a6d3b;border-radius:12px;color:inherit;text-decoration:none;min-height:56px}
+footer{max-width:900px;margin:0 auto;padding:6px 14px 40px;font-size:15px;opacity:.9}
+footer details summary{cursor:pointer;font-weight:700;font-size:18px;padding:10px 0}
+</style>
+</head>
+<body class="theme-light">
+<header>
+  <h1>📖 Bible Commentary</h1>
+  <p>Type a verse. Read the verse and commentaries. Works offline. / വാക്യം എഴുതുക, വ്യാഖ്യാനം വായിക്കുക. ഇന്റർനെറ്റ് ഇല്ലാതെയും പ്രവർത്തിക്കും.</p>
+</header>
+<main>
+  <div class="searchrow">
+    <input id="refInput" type="text" placeholder="John 3:16  or  യോഹന്നാൻ 3:16"
+      autocomplete="off" autocapitalize="words" enterkeyhint="search">
+    <button class="bigbtn" id="searchBtn">Search</button>
+  </div>
+  <div class="chips">
+    <button class="chip" data-ref="John 3:16">John 3:16</button>
+    <button class="chip" data-ref="യോഹന്നാൻ 3:16">യോഹന്നാൻ 3:16</button>
+    <button class="chip" data-ref="Psalm 23">Psalm 23</button>
+    <button class="chip" data-ref="Genesis 1:1-3">Genesis 1:1-3</button>
+    <span class="controls">
+      <button id="fontMinus" title="Smaller text">A-</button>
+      <button id="fontPlus" title="Bigger text">A+</button>
+      <button id="themeBtn" title="Light / Sepia / Night">🌙</button>
+    </span>
+  </div>
+  <div id="status">All verses and commentaries are inside the app — no internet needed. / എല്ലാം ആപ്പിനുള്ളിൽ തന്നെയുണ്ട്.</div>
+  <div id="results"></div>
+</main>
+<footer>
+  <details>
+    <summary>About / Sources and licenses</summary>
+    <p><b>Offline:</b> the full Malayalam + English Bible text and all
+    20 commentaries below are bundled inside this app and work with no
+    internet. Only the "Open online" links and app update check need
+    internet.</p>
+    <p><b>Verse text:</b> Malayalam Indian Revised Version (IRV), CC BY-SA, and
+    English Berean Standard Bible (BSB), public domain — bundled from the
+    Free Use Bible API (bible.helloao.org).</p>
+    <p><b>Commentaries in this app:</b> Tyndale Open Study Notes
+    (CC BY-SA 4.0, tyndaleopenresources.com; format changed to JSON only),
+    and public-domain classics: Matthew Henry, Jamieson-Fausset-Brown,
+    Adam Clarke, John Gill, Keil &amp; Delitzsch, Albert Barnes, John Calvin,
+    Scofield Notes, Darby Notes, Geneva Bible Notes, Family Bible Notes,
+    Burkitt, Abbott, People's New Testament, Catena Aurea, Lightfoot,
+    Martin Luther, The Fourfold Gospel, and Treasury of Scripture Knowledge
+    cross-references — bundled from the Free Use Bible API.</p>
+    <p><b>Online only:</b> Enduring Word, BibleRef, NET Bible notes,
+    Free Bible Commentary and Easy English are free to read on their own
+    websites. Their text is not copied into this app.</p>
+    <p>Commentaries are human explanations, not Scripture. Please check
+    everything with the Bible text itself.</p>
+    <p><button class="bigbtn" id="checkUpdates">⟳ Check for app updates / അപ്‌ഡേറ്റ് പരിശോധിക്കുക</button></p>
+    <p class="note">Update check needs internet. Updating installs over
+    this app and keeps your settings and last verse.</p>
+    <p>Bible Commentary v1.1.0 (offline)</p>
+  </details>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>

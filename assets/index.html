@@ -19,6 +19,16 @@ header h1{margin:0;font-size:26px}
 header p{margin:2px 0 0;font-size:15px;opacity:.9}
 main{max-width:900px;margin:0 auto;padding:14px}
 .searchrow{display:flex;gap:10px;flex-wrap:wrap}
+.moderow{display:flex;gap:10px;margin-bottom:12px}
+.modebtn{flex:1;font-size:20px;font-weight:700;padding:16px;min-height:60px;border-radius:12px;border:2px solid #8a6d3b;background:transparent;color:inherit;cursor:pointer}
+.modebtn.active{background:#5b3a1e;color:#fff}
+body.theme-night .modebtn.active{background:#8a6d3b}
+.hitbtn{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:transparent;border:0;border-bottom:1px solid rgba(138,109,59,.4);padding:14px 4px;min-height:56px;cursor:pointer}
+.hitref{display:block;font-weight:700;color:#8a6d3b;font-size:18px}
+body.theme-night .hitref{color:#d9b878}
+.hittext{display:block;margin-top:2px}
+mark{background:#ffe08a;color:inherit;padding:0 2px;border-radius:3px}
+body.theme-night mark{background:#8a6d3b;color:#fff}
 #refInput{flex:1 1 260px;font-size:22px;padding:16px;border:2px solid #8a6d3b;border-radius:12px;min-height:60px}
 body.theme-night #refInput{background:#22252d;color:#fff}
 .bigbtn{font-size:19px;padding:14px 20px;min-height:56px;border:0;border-radius:12px;background:#5b3a1e;color:#fff;cursor:pointer}
@@ -54,9 +64,13 @@ footer details summary{cursor:pointer;font-weight:700;font-size:18px;padding:10p
 <body class="theme-light">
 <header>
   <h1>📖 Bible Commentary</h1>
-  <p>Type a verse. Read the verse and commentaries. Works offline. / വാക്യം എഴുതുക, വ്യാഖ്യാനം വായിക്കുക. ഇന്റർനെറ്റ് ഇല്ലാതെയും പ്രവർത്തിക്കും.</p>
+  <p>Type a verse or search a word. Read verses and commentaries. Works offline. / വാക്യം എഴുതുക അല്ലെങ്കിൽ വാക്ക് തിരയുക. ഇന്റർനെറ്റ് ഇല്ലാതെയും പ്രവർത്തിക്കും.</p>
 </header>
 <main>
+  <div class="moderow">
+    <button class="modebtn active" id="modeVerse" aria-pressed="true">Verse / വാക്യം</button>
+    <button class="modebtn" id="modeWord" aria-pressed="false">Word / വാക്ക്</button>
+  </div>
   <div class="searchrow">
     <input id="refInput" type="text" placeholder="John 3:16  or  യോഹന്നാൻ 3:16"
       autocomplete="off" autocapitalize="words" enterkeyhint="search">
@@ -67,6 +81,8 @@ footer details summary{cursor:pointer;font-weight:700;font-size:18px;padding:10p
     <button class="chip" data-ref="യോഹന്നാൻ 3:16">യോഹന്നാൻ 3:16</button>
     <button class="chip" data-ref="Psalm 23">Psalm 23</button>
     <button class="chip" data-ref="Genesis 1:1-3">Genesis 1:1-3</button>
+    <button class="chip" data-word="സ്നേഹം">🔎 സ്നേഹം</button>
+    <button class="chip" data-word="love">🔎 love</button>
     <span class="controls">
       <button id="fontMinus" title="Smaller text">A-</button>
       <button id="fontPlus" title="Bigger text">A+</button>
@@ -81,7 +97,8 @@ footer details summary{cursor:pointer;font-weight:700;font-size:18px;padding:10p
     <summary>About / Sources and licenses</summary>
     <p><b>Offline:</b> the full Malayalam + English Bible text and all
     20 commentaries below are bundled inside this app and work with no
-    internet. Only the "Open online" links and app update check need
+    internet. Word search (വാക്ക്) searches the bundled Malayalam /
+    English Bible text offline too. Only the "Open online" links and app update check need
     internet.</p>
     <p><b>Verse text:</b> മലയാളം — സത്യവേദപുസ്തകം (Bible Society of
     India, 1910), in contemporary orthography: the public-domain 1910
@@ -105,7 +122,7 @@ footer details summary{cursor:pointer;font-weight:700;font-size:18px;padding:10p
     <p><button class="bigbtn" id="checkUpdates">⟳ Check for app updates / അപ്‌ഡേറ്റ് പരിശോധിക്കുക</button></p>
     <p class="note">Update check needs internet. Updating installs over
     this app and keeps your settings and last verse.</p>
-    <p>Bible Commentary v1.2.0 (offline)</p>
+    <p>Bible Commentary v1.3.0 (offline, with word search)</p>
   </details>
 </footer>
 <script src="app.js"></script>

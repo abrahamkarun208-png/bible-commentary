@@ -1,4 +1,4 @@
-/* Offline tests for Bible Commentary v1.2.0.
+/* Offline tests for Bible Commentary v1.3.0 (incl. word search).
    Proves verse/commentary lookup works from the BUNDLED assets only:
    this file reads assets/data/<source>/<BOOK>/<chapter>.json.z from
    disk and gunzips it exactly like MainActivity serves it. It makes
@@ -146,6 +146,51 @@ check('BibleRef link', links.some(l => l.url === 'https://www.bibleref.com/John/
 const appSrc = fs.readFileSync(path.join(__dirname, '..', 'assets', 'app.js'), 'utf8');
 check('app.js has no API fetch URL', !appSrc.includes("fetchChapter(API") &&
   !appSrc.includes('bible.helloao.org/api/'));
+
+/* --- word search over bundled indexes (zero network) --- */
+function loadIndex(name) {
+  const file = path.join(DATA, name + '.json.z');
+  return JSON.parse(zlib.gunzipSync(fs.readFileSync(file)).toString('utf8'));
+}
+const malIndex = loadIndex('search-mal');
+const engIndex = loadIndex('search-eng');
+check('search indexes have 66 books each',
+  Object.keys(malIndex).length === 66 && Object.keys(engIndex).length === 66);
+function hasHit(hits, book, chapter, verse) {
+  return hits.some(h => h.book.id === book && h.chapter === chapter && h.verse === verse);
+}
+const wordCases = [
+  [malIndex, 'സ്നേഹം', 407],
+  [malIndex, 'സ്നേഹ', 407],
+  [malIndex, 'യഹോവ', 5809],
+  [engIndex, 'love', 583],
+  [engIndex, 'LOVE', 583],
+  [engIndex, 'eternal life', 43],
+  [engIndex, 'God', 4148],
+];
+for (const [index, q, expected] of wordCases) {
+  const hits = app.searchVerses(index, q);
+  check('word search "' + q + '" = ' + expected + ' verses',
+    hits.length === expected, 'got ' + hits.length);
+  if (q !== 'യഹോവ') {
+    check('word search "' + q + '" finds John 3:16', hasHit(hits, 'JHN', 3, 16));
+  }
+}
+check('word search nonsense Malayalam = 0',
+  app.searchVerses(malIndex, 'ക്സ്ക്സ്ക്സ്').length === 0);
+check('word search nonsense English = 0',
+  app.searchVerses(engIndex, 'zzzzqq').length === 0);
+check('word search too-short query = 0', app.searchVerses(engIndex, 'a').length === 0);
+check('Malayalam script detection',
+  app.isMalayalamText('സ്നേഹം') && !app.isMalayalamText('love'));
+const jhn316mal = malIndex.JHN[2][15];
+check('highlight Malayalam stem in John 3:16',
+  app.highlightMatches(jhn316mal, 'സ്നേഹം').includes('<mark>സ്നേഹ</mark>ിച്ചു'),
+  app.highlightMatches(jhn316mal, 'സ്നേഹം'));
+check('highlight English phrase case-insensitive',
+  app.highlightMatches(engIndex.JHN[2][15], 'eternal life')
+    .includes('<mark>eternal life</mark>'));
+check('highlight escapes HTML', !app.highlightMatches('<b>love</b>', 'love').includes('<b>'));
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

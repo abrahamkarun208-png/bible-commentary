@@ -257,6 +257,11 @@ def main():
     with open(os.path.join(out_root, "manifest.json"), "w", encoding="utf-8") as f:
         json.dump(manifest, f, indent=1)
     print("TOTAL bundled %.2f MB across %d sources" % (grand_bytes / 1e6, len(SOURCES) + 1))
+    # Word-search indexes are derived from the chapter data just written.
+    import subprocess
+    subprocess.run([sys.executable,
+                    os.path.join(PROJ, "tools", "build_search_index.py")],
+                   check=True)
 
 
 if __name__ == "__main__":

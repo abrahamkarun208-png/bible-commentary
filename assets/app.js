@@ -259,11 +259,95 @@ function onlineLinks(ref) {
   return links;
 }
 
+/* ---------------- word search (offline) ----------------
+   Indexes: assets/data/search-mal.json.z / search-eng.json.z, built by
+   tools/build_search_index.py from the bundled translation chapters.
+   Shape: {BOOK: [[verseText|null, ...], ...]} (index+1 = chapter/verse). */
+function isMalayalamText(s) { return /[\u0d00-\u0d7f]/.test(String(s)); }
+
+/* Normalize for searching, keeping a map back to original indexes so
+   matches can be highlighted in the original text.
+   Malayalam: chillu letters unified with base+virama, ZWJ/ZWNJ dropped,
+   anusvara (ം) dropped so സ്നേഹം also finds സ്നേഹിച്ചു (substring search
+   on the stem). English: lowercased. */
+var CHILLU = {'ൻ':'ന്','ൽ':'ല്','ൾ':'ള്','ൺ':'ണ്','ർ':'ര്','ൿ':'ക്'};
+function normalizeSearch(s, malayalam) {
+  s = String(s);
+  var out = '', map = [];
+  for (var i = 0; i < s.length; i++) {
+    var ch = s[i];
+    if (malayalam) {
+      if (ch === '\u200c' || ch === '\u200d' || ch === 'ം') continue;
+      var rep = CHILLU[ch] || ch;
+      for (var j = 0; j < rep.length; j++) { out += rep[j]; map.push(i); }
+    } else {
+      var low = ch.toLowerCase();
+      for (var k = 0; k < low.length; k++) { out += low[k]; map.push(i); }
+    }
+  }
+  return {text: out, map: map};
+}
+
+/* Search an index for a word/phrase. Substring match on normalized
+   text, so Malayalam partial words and English phrases both work.
+   Returns [{book, chapter, verse, text}] in Bible order. */
+function searchVerses(index, query) {
+  var q = String(query || '').trim().replace(/\s+/g, ' ');
+  if (!index || q.length < 2) return [];
+  var malayalam = isMalayalamText(q);
+  var needle = normalizeSearch(q, malayalam).text.trim();
+  if (!needle) return [];
+  var hits = [];
+  BOOKS.forEach(function (b) {
+    var chapters = index[b[0]] || [];
+    chapters.forEach(function (verses, ci) {
+      (verses || []).forEach(function (text, vi) {
+        if (!text) return;
+        if (normalizeSearch(text, malayalam).text.indexOf(needle) !== -1) {
+          hits.push({book: BOOK_BY_ID[b[0]], chapter: ci + 1,
+                     verse: vi + 1, text: text});
+        }
+      });
+    });
+  });
+  return hits;
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+/* Verse text as HTML with every match of query wrapped in <mark>. */
+function highlightMatches(text, query) {
+  var malayalam = isMalayalamText(query);
+  var needle = normalizeSearch(String(query).trim().replace(/\s+/g, ' '),
+                                malayalam).text.trim();
+  if (!needle) return escHtml(text);
+  var norm = normalizeSearch(text, malayalam);
+  var html = '', pos = 0, from = 0, at;
+  while ((at = norm.text.indexOf(needle, from)) !== -1) {
+    var start = norm.map[at];
+    var end = norm.map[at + needle.length - 1] + 1;
+    /* Include a trailing anusvara dropped by normalization. */
+    if (text[end] === 'ം') end++;
+    if (start < pos) { from = at + 1; continue; }
+    html += escHtml(text.slice(pos, start)) + '<mark>' +
+      escHtml(text.slice(start, end)) + '</mark>';
+    pos = end;
+    from = at + needle.length;
+  }
+  return html + escHtml(text.slice(pos));
+}
+
 /* ---------------- browser / app part ---------------- */
 function init() {
   var $ = function (id) { return document.getElementById(id); };
   var input = $('refInput'), results = $('results'), status = $('status');
   var currentRef = null, currentVerseText = '';
+  var mode = 'verse';            /* 'verse' | 'word' */
+  var lastWordSearch = null;     /* {query, malayalam, hits, shown} */
+  var cameFromResults = false;
 
   /* settings: font size + theme, remembered */
   var fontPx = parseInt(localStorage.getItem('bc_font') || '19', 10);
@@ -301,10 +385,7 @@ function init() {
     });
   }
 
-  function esc(s) {
-    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  }
+  var esc = escHtml;
   function paras(text) {
     return esc(text).split(/\n{2,}/).map(function (p) {
       return '<p>' + p.replace(/\n/g, '<br>') + '</p>';
@@ -361,9 +442,102 @@ function init() {
       .map(function (v) { return v.number + '. ' + v.text; }).join('\n');
   }
 
+  /* ---- word search ---- */
+  var searchIndexCache = {};
+  function fetchSearchIndex(malayalam) {
+    var path = malayalam ? 'data/search-mal.json' : 'data/search-eng.json';
+    if (!searchIndexCache[path]) {
+      searchIndexCache[path] = fetch(path).then(function (r) {
+        if (!r.ok) return null;
+        return r.json();
+      }).catch(function () { return null; });
+    }
+    return searchIndexCache[path];
+  }
+
+  function wordSearch(raw) {
+    var query = String(raw || '').trim().replace(/\s+/g, ' ');
+    cameFromResults = false;
+    if (query.length < 2) {
+      status.innerHTML = '<span class="error">Type a word to search, e.g. ' +
+        'സ്നേഹം or love. / തിരയാൻ ഒരു വാക്ക് എഴുതുക.</span>';
+      results.innerHTML = '';
+      return;
+    }
+    var malayalam = isMalayalamText(query);
+    status.textContent = 'Searching "' + query + '" … / തിരയുന്നു …';
+    results.innerHTML = '';
+    fetchSearchIndex(malayalam).then(function (index) {
+      if (!index) {
+        status.innerHTML = '<span class="error">Word search data could ' +
+          'not be loaded from the app.</span>';
+        return;
+      }
+      var hits = searchVerses(index, query);
+      lastWordSearch = {query: query, malayalam: malayalam,
+                        hits: hits, shown: 100};
+      status.textContent = '';
+      renderWordResults();
+    });
+  }
+
+  function renderWordResults() {
+    var ws = lastWordSearch;
+    if (!ws) return;
+    var total = ws.hits.length;
+    var html = '<section class="card"><h2>' +
+      (ws.malayalam ? 'വാക്ക് തിരയൽ: ' : 'Word search: ') +
+      esc(ws.query) + '</h2>';
+    if (!total) {
+      html += '<p>No verses found with "' + esc(ws.query) +
+        '". Check the spelling and try again.</p>' +
+        '<p>“' + esc(ws.query) + '” എന്ന വാക്കുള്ള വാക്യങ്ങൾ ' +
+        'കണ്ടെത്തിയില്ല. അക്ഷരത്തെറ്റ് ഉണ്ടോ എന്ന് നോക്കി വീണ്ടും ശ്രമിക്കുക.</p>';
+    } else {
+      html += '<p class="note">' + total + (total === 1 ? ' verse' : ' verses') +
+        ' found / ' + total + ' വാക്യങ്ങൾ കണ്ടെത്തി. ' +
+        'Tap a verse to read it with commentaries. / ' +
+        'വാക്യത്തിൽ തൊട്ടാൽ വ്യാഖ്യാനത്തോടെ വായിക്കാം.</p>';
+      ws.hits.slice(0, ws.shown).forEach(function (h, i) {
+        var refText = ws.malayalam
+          ? h.book.ml + ' ' + h.chapter + ':' + h.verse
+          : h.book.en + ' ' + h.chapter + ':' + h.verse;
+        html += '<button class="hitbtn" data-hit="' + i + '">' +
+          '<span class="hitref">' + esc(refText) + '</span>' +
+          '<span class="hittext">' + highlightMatches(h.text, ws.query) +
+          '</span></button>';
+      });
+      if (ws.shown < total) {
+        html += '<div class="btnrow"><button class="bigbtn" id="moreHits">' +
+          'Show more / കൂടുതൽ കാണിക്കുക (' + ws.shown + ' / ' + total +
+          ')</button></div>';
+      }
+    }
+    html += '</section>';
+    results.innerHTML = html;
+    Array.prototype.forEach.call(document.querySelectorAll('.hitbtn'),
+      function (btn) {
+        btn.onclick = function () {
+          var h = ws.hits[parseInt(btn.getAttribute('data-hit'), 10)];
+          cameFromResults = true;
+          go(h.book.en + ' ' + h.chapter + ':' + h.verse, true);
+        };
+      });
+    var more = $('moreHits');
+    if (more) more.onclick = function () {
+      ws.shown += 100;
+      renderWordResults();
+    };
+    window.scrollTo(0, 0);
+  }
+
   function search(raw) {
+    if (mode === 'word') { wordSearch(raw); return; }
     var ref = parseReference(raw);
     if (ref.error) {
+      /* A word with no numbers is a word search, not an error:
+         "സ്നേഹം" / "love" should just show the verses. */
+      if (!/\d/.test(String(raw || ''))) { wordSearch(raw); return; }
       status.innerHTML = '<span class="error">' + esc(ref.error) + '</span>';
       results.innerHTML = '';
       return;
@@ -415,7 +589,13 @@ function init() {
     currentVerseText = label + ' (' + mlLabel + ')\n' +
       plainVerses(mal, ref) + '\n' + plainVerses(eng, ref);
 
-    var html = '<section class="card verse-card"><h2>' + esc(label) +
+    var html = '';
+    if (cameFromResults && lastWordSearch) {
+      html += '<div class="btnrow"><button class="bigbtn ghost" ' +
+        'id="backToResults">← Back to results / ഫലങ്ങളിലേക്ക് (' +
+        esc(lastWordSearch.query) + ')</button></div>';
+    }
+    html += '<section class="card verse-card"><h2>' + esc(label) +
       ' <span class="ml">' + esc(mlLabel) + '</span></h2>';
     html += verseBlock(mal, ref,
       'മലയാളം — സത്യവേദപുസ്തകം (Bible Society of India, 1910), '
@@ -483,11 +663,17 @@ function init() {
     html += '</section>';
     results.innerHTML = html;
 
+    var back = $('backToResults');
+    if (back) back.onclick = function () {
+      cameFromResults = false;
+      status.textContent = '';
+      renderWordResults();
+    };
     $('copyVerse').onclick = function () { copyText(currentVerseText, this); };
     $('shareVerse').onclick = function () { shareText(currentVerseText); };
     var prev = $('prevCh'), next = $('nextCh');
-    if (prev) prev.onclick = function () { go(ref.book.en + ' ' + (ref.chapter - 1)); };
-    if (next) next.onclick = function () { go(ref.book.en + ' ' + (ref.chapter + 1)); };
+    if (prev) prev.onclick = function () { go(ref.book.en + ' ' + (ref.chapter - 1), cameFromResults); };
+    if (next) next.onclick = function () { go(ref.book.en + ' ' + (ref.chapter + 1), cameFromResults); };
     Array.prototype.forEach.call(document.querySelectorAll('.copyComm'), function (btn) {
       btn.onclick = function () {
         var c = comms[parseInt(btn.getAttribute('data-i'), 10)];
@@ -499,13 +685,37 @@ function init() {
     window.scrollTo(0, 0);
   }
 
-  function go(raw) { input.value = raw; search(raw); }
+  function go(raw, fromResults) {
+    if (!fromResults) cameFromResults = false;
+    input.value = raw;
+    search(raw);
+  }
+  function setMode(m) {
+    mode = m;
+    $('modeVerse').className = 'modebtn' + (m === 'verse' ? ' active' : '');
+    $('modeWord').className = 'modebtn' + (m === 'word' ? ' active' : '');
+    $('modeVerse').setAttribute('aria-pressed', m === 'verse' ? 'true' : 'false');
+    $('modeWord').setAttribute('aria-pressed', m === 'word' ? 'true' : 'false');
+    input.placeholder = m === 'word'
+      ? 'സ്നേഹം  or  love'
+      : 'John 3:16  or  യോഹന്നാൻ 3:16';
+  }
+  $('modeVerse').onclick = function () { setMode('verse'); input.focus(); };
+  $('modeWord').onclick = function () { setMode('word'); input.focus(); };
   $('searchBtn').onclick = function () { search(input.value); };
   input.addEventListener('keydown', function (e) {
     if (e.key === 'Enter') { e.preventDefault(); search(input.value); }
   });
   Array.prototype.forEach.call(document.querySelectorAll('.chip'), function (chip) {
-    chip.onclick = function () { go(chip.getAttribute('data-ref')); };
+    chip.onclick = function () {
+      if (chip.getAttribute('data-word')) {
+        setMode('word');
+        go(chip.getAttribute('data-word'));
+      } else {
+        setMode('verse');
+        go(chip.getAttribute('data-ref'));
+      }
+    };
   });
 
   var updBtn = $('checkUpdates');
@@ -527,7 +737,9 @@ var api = {
   parseReference: parseReference, refLabel: refLabel,
   chapterVerses: chapterVerses, selectEntries: selectEntries,
   onlineLinks: onlineLinks, expandChapter: expandChapter,
-  localChapterPath: localChapterPath
+  localChapterPath: localChapterPath,
+  isMalayalamText: isMalayalamText, searchVerses: searchVerses,
+  highlightMatches: highlightMatches, normalizeSearch: normalizeSearch
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 if (typeof document !== 'undefined' && document.getElementById('refInput')) init();
